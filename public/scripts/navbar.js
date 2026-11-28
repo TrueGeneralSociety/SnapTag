@@ -2,22 +2,34 @@
 //   <script src="scripts/navbar.js"></script>
 // It replaces its own <script> tag with the header, so the page never shows
 // without a navbar. To add a page, add it to LINKS.
+// Needs scripts/session.js in <head> for the signed-in check.
 (function () {
+  const PROTECTED = ["gallery.html"]; // pages that need a signed-in user
+
+  const page = location.pathname.split("/").pop();
+  const signedIn = window.SnapTagAuth ? SnapTagAuth.isSignedIn() : false;
+
+  if (PROTECTED.includes(page) && !signedIn) {
+    location.replace(`login.html?next=${page}`);
+    return;
+  }
+
   const LINKS = [
-    { href: "login.html", label: "Sign in", also: ["signup.html"] },
+    signedIn
+      ? { href: "index.html", label: "Sign out", signOut: true }
+      : { href: "login.html", label: "Sign in", also: ["signup.html"] },
     { href: "index.html", label: "Home", also: [""] },
     { href: "gallery.html", label: "Gallery" },
   ];
 
-  const page = location.pathname.split("/").pop();
   const isCurrent = (link) =>
-    link.href === page || (link.also || []).includes(page);
+    !link.signOut && (link.href === page || (link.also || []).includes(page));
 
   const items = LINKS.map(
     (link) =>
       `<li><a href="${link.href}"${
         isCurrent(link) ? ' aria-current="page"' : ""
-      }>${link.label}</a></li>`,
+      }${link.signOut ? " data-sign-out" : ""}>${link.label}</a></li>`,
   ).join("");
 
   const header = document.createElement("header");
@@ -32,6 +44,10 @@
       <span>SnapTag</span>
     </a>
     <nav aria-label="Main"><ul>${items}</ul></nav>`;
+
+  // Clear the session, then let the link continue to the home page.
+  const signOut = header.querySelector("[data-sign-out]");
+  if (signOut) signOut.addEventListener("click", () => SnapTagAuth.signOut());
 
   document.currentScript.replaceWith(header);
 })();

@@ -200,6 +200,31 @@ els.search.addEventListener("input", () => {
   render();
 });
 
+// ---------- API calls (signed in) ----------
+function goToLogin() {
+  SnapTagAuth.signOut();
+  location.replace("login.html?next=gallery.html");
+}
+
+// fetch() for our own /api routes, with the Cognito access token attached.
+// Not for the S3 upload link, which must not get this header.
+async function api(url, options = {}) {
+  const token = await SnapTagAuth.getToken();
+  if (!token) {
+    goToLogin();
+    throw new Error("Signed out");
+  }
+  const res = await fetch(url, {
+    ...options,
+    headers: { ...options.headers, Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) {
+    goToLogin();
+    throw new Error("Your session has expired. Sign in again.");
+  }
+  return res;
+}
+
 // ---------- upload box ----------
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png"];
@@ -238,7 +263,7 @@ upload.form.addEventListener("drop", (e) => {
 });
 
 async function postJson(url, body) {
-  const res = await fetch(url, {
+  const res = await api(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
@@ -307,7 +332,7 @@ upload.form.addEventListener("submit", async (e) => {
 // ---------- load ----------
 async function load() {
   try {
-    const res = await fetch(DATA_URL);
+    const res = await api(DATA_URL);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const list = Array.isArray(data) ? data : data.photos || [];
