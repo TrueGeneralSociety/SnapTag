@@ -1,0 +1,11 @@
+[
+  {
+    "AllowedOrigins": [
+      "http://localhost:3000",
+      "http://REPLACE-WITH-YOUR-EB-URL.us-west-2.elasticbeanstalk.com"
+    ],
+    "AllowedMethods": ["GET", "PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "MaxAgeSeconds": 3000
+  }
+]
