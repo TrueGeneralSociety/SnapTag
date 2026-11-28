@@ -200,11 +200,15 @@ els.search.addEventListener("input", () => {
   render();
 });
 
-// ---------- upload box (display only: nothing is sent anywhere yet) ----------
+// ---------- upload box ----------
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png"];
+
 const upload = {
   form: $("upload-form"),
   input: $("photo-input"),
   text: $("upload-file"),
+  button: $("upload-form").querySelector('button[type="submit"]'),
 };
 const defaultUploadText = upload.text.textContent;
 
@@ -233,8 +237,72 @@ upload.form.addEventListener("drop", (e) => {
   showChosen(upload.input.files);
 });
 
-// Later: send the file to the backend here, e.g. fetch("/api/upload", { method: "POST", body: new FormData(upload.form) })
-upload.form.addEventListener("submit", (e) => e.preventDefault());
+async function postJson(url, body) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+// 1) get an upload link  2) send the file straight to S3  3) ask the server to tag + save it
+async function uploadPhoto(file) {
+  const { photoId, uploadUrl } = await postJson("/api/upload-url", {
+    contentType: file.type,
+  });
+
+  const put = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+  if (!put.ok) throw new Error("Upload to storage failed");
+
+  return postJson("/api/photos", {
+    photoId,
+    contentType: file.type,
+    title: file.name,
+  });
+}
+
+upload.form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const file = upload.input.files[0];
+  if (!file) {
+    upload.text.textContent = "Choose a JPG or PNG first.";
+    return;
+  }
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    upload.text.textContent = "Only JPG and PNG images are supported.";
+    return;
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    upload.text.textContent = "That image is over 15 MB.";
+    return;
+  }
+
+  upload.button.disabled = true;
+  upload.text.textContent = "Uploading and tagging…";
+
+  try {
+    const photo = await uploadPhoto(file);
+    photo.tags = (photo.tags || []).map((t) => String(t).trim().toLowerCase());
+    state.photos.unshift(photo); // newest first, like the API
+    render();
+
+    upload.text.textContent = `Added "${photo.title}" with ${photo.tags.length} tags.`;
+    upload.input.value = "";
+  } catch (err) {
+    console.error(err);
+    upload.text.textContent = `Upload failed: ${err.message}`;
+  } finally {
+    upload.button.disabled = false;
+  }
+});
 
 // ---------- load ----------
 async function load() {
