@@ -1,10 +1,5 @@
-// SnapTag gallery: loads photos + tags, renders the grid, search, tag filters and viewer.
-//
-// Later, when the backend exists, only these changes are needed:
-//   DATA_URL   -> "/api/photos"             (Express route, data from DynamoDB)
-//   each photo -> { url: "https://...s3..." } (image URL from S3 instead of /gallery_images)
-const DATA_URL = "data/photos.json";
-const IMAGE_DIR = "gallery_images/";
+// SnapTag gallery: loads photos + tags from the API, renders the grid, search, tag filters and viewer.
+const DATA_URL = "/api/photos";
 const INITIAL_TAGS = 10; // how many tag chips show before "Show all tags"
 
 const state = {
@@ -256,7 +251,7 @@ async function load() {
 
     if (state.photos.length === 0) {
       showMessage(
-        "<strong>No photos yet</strong>Add images to <code>public/gallery_images</code>, then run <code>node tools/generate-manifest.js</code>.",
+        "<strong>No photos yet</strong>Upload your first photo above and SnapTag will tag it for you.",
       );
       return;
     }
@@ -264,7 +259,7 @@ async function load() {
   } catch (err) {
     console.error(err);
     showMessage(
-      "<strong>Couldn't load the photos</strong>Start the server with <code>node app.js</code> and open <code>http://localhost:3000/gallery.html</code>. Opening the file directly won't work.",
+      "<strong>Couldn't load the photos</strong>Check that the server is running and your AWS settings are correct, then refresh.",
     );
   }
 }
