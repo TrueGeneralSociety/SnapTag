@@ -4,6 +4,8 @@
   "description": "A repository containing our project for our college course on cloud computing. SnapTag is a web app that sees your photo and automatically tags it.",
   "main": "app.js",
   "scripts": {
+    "start": "node app.js",
+    "package": "git archive --format=zip -o snaptag-deploy.zip HEAD",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "repository": {
@@ -19,7 +21,18 @@
   },
   "homepage": "https://github.com/TrueGeneralSociety/SnapTag#readme",
   "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1179.0",
+    "@aws-sdk/client-rekognition": "^3.1179.0",
+    "@aws-sdk/client-s3": "^3.1179.0",
+    "@aws-sdk/lib-dynamodb": "^3.1179.0",
+    "@aws-sdk/s3-request-presigner": "^3.1179.0",
+    "amazon-cognito-identity-js": "^6.3.22",
+    "aws-jwt-verify": "^5.2.1",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "path": "^0.12.7"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

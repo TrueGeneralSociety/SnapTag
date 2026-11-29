@@ -1,10 +1,5 @@
-// SnapTag gallery: loads photos + tags, renders the grid, search, tag filters and viewer.
-//
-// Later, when the backend exists, only these changes are needed:
-//   DATA_URL   -> "/api/photos"             (Express route, data from DynamoDB)
-//   each photo -> { url: "https://...s3..." } (image URL from S3 instead of /gallery_images)
-const DATA_URL = "data/photos.json";
-const IMAGE_DIR = "gallery_images/";
+// SnapTag gallery: loads photos + tags from the API, renders the grid, search, tag filters and viewer.
+const DATA_URL = "/api/photos";
 const INITIAL_TAGS = 10; // how many tag chips show before "Show all tags"
 
 const state = {
@@ -205,11 +200,40 @@ els.search.addEventListener("input", () => {
   render();
 });
 
-// ---------- upload box (display only: nothing is sent anywhere yet) ----------
+// ---------- API calls (signed in) ----------
+function goToLogin() {
+  SnapTagAuth.signOut();
+  location.replace("login.html?next=gallery.html");
+}
+
+// fetch() for our own /api routes, with the Cognito access token attached.
+// Not for the S3 upload link, which must not get this header.
+async function api(url, options = {}) {
+  const token = await SnapTagAuth.getToken();
+  if (!token) {
+    goToLogin();
+    throw new Error("Signed out");
+  }
+  const res = await fetch(url, {
+    ...options,
+    headers: { ...options.headers, Authorization: `Bearer ${token}` },
+  });
+  if (res.status === 401) {
+    goToLogin();
+    throw new Error("Your session has expired. Sign in again.");
+  }
+  return res;
+}
+
+// ---------- upload box ----------
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png"];
+
 const upload = {
   form: $("upload-form"),
   input: $("photo-input"),
   text: $("upload-file"),
+  button: $("upload-form").querySelector('button[type="submit"]'),
 };
 const defaultUploadText = upload.text.textContent;
 
@@ -238,13 +262,77 @@ upload.form.addEventListener("drop", (e) => {
   showChosen(upload.input.files);
 });
 
-// Later: send the file to the backend here, e.g. fetch("/api/upload", { method: "POST", body: new FormData(upload.form) })
-upload.form.addEventListener("submit", (e) => e.preventDefault());
+async function postJson(url, body) {
+  const res = await api(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+// 1) get an upload link  2) send the file straight to S3  3) ask the server to tag + save it
+async function uploadPhoto(file) {
+  const { photoId, uploadUrl } = await postJson("/api/upload-url", {
+    contentType: file.type,
+  });
+
+  const put = await fetch(uploadUrl, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
+  });
+  if (!put.ok) throw new Error("Upload to storage failed");
+
+  return postJson("/api/photos", {
+    photoId,
+    contentType: file.type,
+    title: file.name,
+  });
+}
+
+upload.form.addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const file = upload.input.files[0];
+  if (!file) {
+    upload.text.textContent = "Choose a JPG or PNG first.";
+    return;
+  }
+  if (!ALLOWED_TYPES.includes(file.type)) {
+    upload.text.textContent = "Only JPG and PNG images are supported.";
+    return;
+  }
+  if (file.size > MAX_UPLOAD_BYTES) {
+    upload.text.textContent = "That image is over 15 MB.";
+    return;
+  }
+
+  upload.button.disabled = true;
+  upload.text.textContent = "Uploading and tagging…";
+
+  try {
+    const photo = await uploadPhoto(file);
+    photo.tags = (photo.tags || []).map((t) => String(t).trim().toLowerCase());
+    state.photos.unshift(photo); // newest first, like the API
+    render();
+
+    upload.text.textContent = `Added "${photo.title}" with ${photo.tags.length} tags.`;
+    upload.input.value = "";
+  } catch (err) {
+    console.error(err);
+    upload.text.textContent = `Upload failed: ${err.message}`;
+  } finally {
+    upload.button.disabled = false;
+  }
+});
 
 // ---------- load ----------
 async function load() {
   try {
-    const res = await fetch(DATA_URL);
+    const res = await api(DATA_URL);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     const list = Array.isArray(data) ? data : data.photos || [];
@@ -256,7 +344,7 @@ async function load() {
 
     if (state.photos.length === 0) {
       showMessage(
-        "<strong>No photos yet</strong>Add images to <code>public/gallery_images</code>, then run <code>node tools/generate-manifest.js</code>.",
+        "<strong>No photos yet</strong>Upload your first photo above and SnapTag will tag it for you.",
       );
       return;
     }
@@ -264,7 +352,7 @@ async function load() {
   } catch (err) {
     console.error(err);
     showMessage(
-      "<strong>Couldn't load the photos</strong>Start the server with <code>node app.js</code> and open <code>http://localhost:3000/gallery.html</code>. Opening the file directly won't work.",
+      "<strong>Couldn't load the photos</strong>Check that the server is running and your AWS settings are correct, then refresh.",
     );
   }
 }

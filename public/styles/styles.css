@@ -769,3 +769,24 @@ h3 {
     padding: 1.75rem 1.25rem;
   }
 }
+
+/* ---------- Auth extras ---------- */
+[hidden] {
+  display: none !important;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--teal-dark);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

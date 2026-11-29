@@ -5,6 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>SnapTag - Signup</title>
     <link rel="stylesheet" href="styles/styles.css" />
+    <script src="auth-config.js"></script>
+    <script src="vendor/amazon-cognito-identity.min.js"></script>
+    <script src="scripts/session.js"></script>
   </head>
   <body>
     <script src="scripts/navbar.js"></script>
@@ -14,7 +17,7 @@
         <h1 id="auth-title">Create your account</h1>
         <p class="auth-sub">Start uploading photos and let SnapTag tag them.</p>
 
-        <form class="auth-form" data-auth-form>
+        <form class="auth-form" data-auth-form="signup">
           <div class="field">
             <label for="name">Name</label>
             <input id="name" name="name" type="text" autocomplete="name" required />
@@ -33,7 +36,7 @@
               minlength="8"
               required
             />
-            <small>At least 8 characters.</small>
+            <small>At least 8 characters, with upper and lower case letters, a number and a symbol.</small>
           </div>
           <button class="btn btn-solid btn-block" type="submit">Sign up</button>
           <p class="auth-status" aria-live="polite" data-auth-status></p>
@@ -42,6 +45,27 @@
         <p class="auth-switch">
           Already have an account? <a href="login.html">Sign in</a>
         </p>
+
+        <form class="auth-form" data-confirm-form hidden>
+          <p class="auth-sub" data-confirm-note></p>
+          <div class="field">
+            <label for="code">Confirmation code</label>
+            <input
+              id="code"
+              name="code"
+              type="text"
+              inputmode="numeric"
+              autocomplete="one-time-code"
+              required
+            />
+          </div>
+          <button class="btn btn-solid btn-block" type="submit">Confirm email</button>
+          <p class="auth-status" aria-live="polite" data-confirm-status></p>
+          <p class="auth-switch">
+            Didn't get it?
+            <button class="link-btn" type="button" data-resend>Send a new code</button>
+          </p>
+        </form>
       </section>
     </main>
 
